@@ -1,5 +1,11 @@
 package com.tracelab.export
 
+import com.tracelab.core.model.Generatrix
+import com.tracelab.core.model.GeneratrixSet
+import com.tracelab.core.model.GeometryResult
+import com.tracelab.core.model.PieceParams
+import com.tracelab.core.model.PieceType
+import com.tracelab.core.model.Point2D
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -29,6 +35,25 @@ class DxfWriterTest {
         ),
     )
 
+    private fun sampleGeometry(generatrix: Generatrix) = GeometryResult(
+        developedPoints = listOf(
+            Point2D(0.0, 0.0),
+            Point2D(100.0, 0.0),
+            Point2D(100.0, 200.0),
+            Point2D(0.0, 200.0),
+        ),
+        generators = GeneratrixSet(
+            count = 4,
+            angularStep = 90.0,
+            chordError = 1.0,
+            items = listOf(generatrix),
+        ),
+        formulas = emptyList(),
+        warnings = emptyList(),
+        totalArea = 20_000.0,
+        theoreticalWeight = 1.0,
+    )
+
     @Test
     fun writerProducesRequiredStructure() {
         val text = DxfWriter().write(sampleDocument())
@@ -52,7 +77,7 @@ class DxfWriterTest {
     }
 
     @Test
-    fun validatorAcceptsValidDocument() {
+    fun validatorAcceptsClosedPolylineWithoutRepeatedFirstPoint() {
         val doc = sampleDocument()
         assertEquals(emptyList<String>(), DxfValidator.validate(doc))
         assertEquals(emptyList<String>(), DxfValidator.validate(DxfWriter().write(doc)))
@@ -61,7 +86,7 @@ class DxfWriterTest {
     @Test
     fun validatorRejectsMissingLayer() {
         val doc = sampleDocument().copy(
-            layers = sampleDocument().layers - DxfLayer("GENERATRICES"),
+            layers = sampleDocument().layers.filterNot { it.name == "GENERATRICES" },
         )
         val errors = DxfValidator.validate(doc)
         assertTrue(errors.any { it.contains("GENERATRICES") })
@@ -79,5 +104,37 @@ class DxfWriterTest {
             ),
         )
         assertTrue(DxfValidator.validate(doc).any { it.contains("non finie") })
+    }
+
+    @Test
+    fun cylinderGeneratorsAreExportedAsVerticalLines() {
+        val generator = Generatrix(1, 90.0, 50.0, 0.0, 200.0, 200.0)
+        val document = DxfFactory.buildDxfDocument(
+            sampleGeometry(generator),
+            PieceParams(type = PieceType.CYLINDER, height = 200.0),
+        )
+        val line = document.entities.filterIsInstance<DxfLine>()
+            .first { it.layer == "GENERATRICES" }
+        assertEquals(DxfPoint(50.0, 0.0), line.start)
+        assertEquals(DxfPoint(50.0, 200.0), line.end)
+    }
+
+    @Test
+    fun coneGeneratorsAreExportedBetweenInnerAndOuterDevelopmentArcs() {
+        val generator = Generatrix(1, 45.0, 100.0, 100.0, 100.0, 100.0)
+        val document = DxfFactory.buildDxfDocument(
+            sampleGeometry(generator),
+            PieceParams(
+                type = PieceType.CONE_FRUSTUM,
+                diameterLarge = 200.0,
+                diameterSmall = 100.0,
+                height = 100.0,
+            ),
+        )
+        val line = document.entities.filterIsInstance<DxfLine>()
+            .first { it.layer == "GENERATRICES" }
+        assertEquals(50.0, line.start.x, 1e-6)
+        assertEquals(50.0, line.start.y, 1e-6)
+        assertEquals(DxfPoint(100.0, 100.0), line.end)
     }
 }

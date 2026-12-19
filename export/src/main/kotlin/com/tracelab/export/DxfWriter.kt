@@ -5,13 +5,19 @@ import java.util.Locale
 class DxfWriter {
 
     fun write(document: DxfDocument): String {
+        val validationErrors = DxfValidator.validate(document)
+        require(validationErrors.isEmpty()) {
+            "Document DXF invalide : ${validationErrors.joinToString("; ")}"
+        }
+
         val out = StringBuilder()
 
         fun pair(code: Int, value: String) {
-            out.append(code).append('\n').append(value).append('\n')
+            out.append(code).append('\n').append(value.replace("\r", " ").replace("\n", " ")).append('\n')
         }
 
         fun number(code: Int, value: Double) {
+            require(value.isFinite()) { "Une coordonnée DXF doit être finie." }
             pair(code, String.format(Locale.US, "%.4f", value))
         }
 
@@ -49,9 +55,9 @@ class DxfWriter {
                     pair(100, "AcDbPolyline")
                     pair(90, entity.points.size.toString())
                     pair(70, if (entity.closed) "1" else "0")
-                    entity.points.forEach { p ->
-                        number(10, p.x)
-                        number(20, p.y)
+                    entity.points.forEach { point ->
+                        number(10, point.x)
+                        number(20, point.y)
                     }
                 }
                 is DxfLine -> {
@@ -77,7 +83,6 @@ class DxfWriter {
         }
         pair(0, "ENDSEC")
         pair(0, "EOF")
-
         return out.toString()
     }
 }

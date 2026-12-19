@@ -1,8 +1,14 @@
 package com.tracelab.export
 
+import com.tracelab.core.geometry.ConeFrustumCalculator
+import com.tracelab.core.geometry.NeutralFiber
 import com.tracelab.core.model.GeometryResult
+import com.tracelab.core.model.PieceFamily
 import com.tracelab.core.model.PieceParams
 import java.time.LocalDate
+import java.util.Locale
+import kotlin.math.cos
+import kotlin.math.sin
 
 object DxfFactory {
 
@@ -15,23 +21,60 @@ object DxfFactory {
         )
 
         val entities = mutableListOf<DxfEntity>()
-
         entities += DxfPolyline(
             layer = "CONTOUR_EXT",
             points = result.developedPoints.map { DxfPoint(it.x, it.y) },
             closed = true,
         )
 
-        result.generators.items.forEach { g ->
+        val coneInnerToOuterRatio = if (params.type.family == PieceFamily.CONE) {
+            val neutralLarge = NeutralFiber.neutralRadius(
+                nominalRadius = params.diameterLarge / 2.0,
+                thickness = params.thickness,
+                k = params.kFactor,
+                reference = params.surfaceReference,
+            )
+            val neutralSmall = NeutralFiber.neutralRadius(
+                nominalRadius = params.diameterSmall / 2.0,
+                thickness = params.thickness,
+                k = params.kFactor,
+                reference = params.surfaceReference,
+            )
+            ConeFrustumCalculator.calculate(
+                R = neutralLarge,
+                r = neutralSmall,
+                H = params.height,
+            ).let { it.innerDevelopmentRadius / it.outerDevelopmentRadius }
+        } else {
+            null
+        }
+
+        result.generators.items.forEach { generator ->
+            val start: DxfPoint
+            val end: DxfPoint
+            when (params.type.family) {
+                PieceFamily.CYLINDER -> {
+                    start = DxfPoint(generator.x, 0.0)
+                    end = DxfPoint(generator.x, params.height)
+                }
+                PieceFamily.CONE -> {
+                    val ratio = requireNotNull(coneInnerToOuterRatio)
+                    start = DxfPoint(generator.x * ratio, generator.y * ratio)
+                    end = DxfPoint(generator.x, generator.y)
+                }
+                else -> throw IllegalArgumentException(
+                    "L'export des génératrices n'est pas encore défini pour ${params.type.family}."
+                )
+            }
             entities += DxfLine(
                 layer = "GENERATRICES",
-                start = DxfPoint(0.0, 0.0),
-                end = DxfPoint(g.x, g.y),
+                start = start,
+                end = end,
             )
             entities += DxfText(
                 layer = "AXES_REPERES",
-                position = DxfPoint(g.x, g.y),
-                text = g.index.toString(),
+                position = end,
+                text = generator.index.toString(),
                 height = 3.0,
             )
         }
@@ -60,7 +103,12 @@ object DxfFactory {
         entities += DxfText(
             layer = "COTATION_INFOS",
             position = DxfPoint(0.0, -40.0),
-            text = "N=${params.generators} delta=${"%.3f".format(result.generators.chordError)}mm",
+            text = String.format(
+                Locale.US,
+                "N=%d delta=%.3fmm",
+                params.generators,
+                result.generators.chordError,
+            ),
         )
         entities += DxfText(
             layer = "COTATION_INFOS",

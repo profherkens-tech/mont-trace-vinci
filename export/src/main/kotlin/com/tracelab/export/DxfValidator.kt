@@ -17,6 +17,9 @@ object DxfValidator {
                 errors += "Calque obligatoire manquant : $layer"
             }
         }
+        if (document.layers.map { it.name }.distinct().size != document.layers.size) {
+            errors += "Noms de calques en double"
+        }
 
         document.entities.forEach { entity ->
             val points = when (entity) {
@@ -24,29 +27,31 @@ object DxfValidator {
                 is DxfLine -> listOf(entity.start, entity.end)
                 is DxfText -> listOf(entity.position)
             }
-            points.forEach { p ->
-                if (!p.x.isFinite() || !p.y.isFinite()) {
-                    errors += "Coordonnee non finie dans ${entity.layer}"
+            points.forEach { point ->
+                if (!point.x.isFinite() || !point.y.isFinite()) {
+                    errors += "Coordonnée non finie dans ${entity.layer}"
                 }
             }
             if (document.layers.none { it.name == entity.layer }) {
-                errors += "Entite sur calque non declare : ${entity.layer}"
+                errors += "Entité sur calque non déclaré : ${entity.layer}"
+            }
+            if (entity is DxfPolyline && entity.points.size < 2) {
+                errors += "Polyligne insuffisante sur ${entity.layer}"
+            }
+            if (entity is DxfText && (!entity.height.isFinite() || entity.height <= 0.0)) {
+                errors += "Hauteur de texte invalide sur ${entity.layer}"
             }
         }
 
         val contour = document.entities
             .filterIsInstance<DxfPolyline>()
-            .firstOrNull { it.layer == "CONTOUR_EXT" && it.closed }
+            .firstOrNull { it.layer == "CONTOUR_EXT" }
         if (contour == null) {
-            errors += "Aucun contour ferme sur CONTOUR_EXT"
+            errors += "Contour absent sur CONTOUR_EXT"
+        } else if (!contour.closed) {
+            errors += "Le contour extérieur doit être fermé"
         } else if (contour.points.size < 3) {
             errors += "Contour insuffisant (${contour.points.size} points)"
-        } else {
-            val first = contour.points.first()
-            val last = contour.points.last()
-            if (first != last && kotlin.math.hypot(first.x - last.x, first.y - last.y) > 1e-6) {
-                errors += "Le contour declare ferme ne boucle pas geometriquement"
-            }
         }
 
         return errors
@@ -55,8 +60,10 @@ object DxfValidator {
     fun validate(text: String): List<String> {
         val errors = mutableListOf<String>()
         if (!text.contains("AC1015")) errors += "Version DXF AC1015 absente"
-        if (!text.contains("EOF")) errors += "Marqueur EOF absent"
-        if (text.contains("NaN") || text.contains("Infinity")) errors += "Coordonnee non finie detectee"
+        if (!text.trimEnd().endsWith("EOF")) errors += "Marqueur EOF absent"
+        if (text.contains("NaN") || text.contains("Infinity")) {
+            errors += "Coordonnée non finie détectée"
+        }
         requiredLayers.forEach { layer ->
             if (!text.contains(layer)) errors += "Calque absent du fichier : $layer"
         }
