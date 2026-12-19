@@ -53,6 +53,9 @@ fun TracingScreen(
         if (mode == "STUDENT" && type == PieceType.CYLINDER) {
             StudentCylinderLesson(
                 chordError = state.result?.generators?.chordError,
+                diameter = state.params.diameterLarge,
+                height = state.params.height,
+                generators = state.params.generators,
                 onOpenFormulas = { viewModel.toggleFormulas(true) },
             )
         }
@@ -127,6 +130,9 @@ fun TracingScreen(
 @Composable
 private fun StudentCylinderLesson(
     chordError: Double?,
+    diameter: Double,
+    height: Double,
+    generators: Int,
     onOpenFormulas: () -> Unit,
 ) {
     var selectedAnswer by rememberSaveable { mutableIntStateOf(-1) }
@@ -145,6 +151,12 @@ private fun StudentCylinderLesson(
             Text(
                 "Objectif : comprendre comment une tôle plane devient la surface latérale d'un cylindre.",
                 style = MaterialTheme.typography.bodyMedium,
+            )
+            HorizontalDivider()
+            XRayCylinderExplorer(
+                diameter = diameter,
+                height = height,
+                generators = generators,
             )
             HorizontalDivider()
             Text("1. Observer la pièce", style = MaterialTheme.typography.titleMedium)
