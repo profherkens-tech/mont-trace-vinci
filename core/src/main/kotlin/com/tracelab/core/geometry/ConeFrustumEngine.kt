@@ -6,11 +6,12 @@ import com.tracelab.core.model.Generatrix
 import com.tracelab.core.model.GeneratrixSet
 import com.tracelab.core.model.GeometryResult
 import com.tracelab.core.model.PieceParams
+import com.tracelab.core.model.PieceType
 import com.tracelab.core.model.Point2D
 import kotlin.math.cos
 import kotlin.math.sin
 
-/** Radial-sector development of a concentric conical frustum. */
+/** Développement radial d'un cône droit ou d'un tronc de cône concentrique. */
 object ConeFrustumEngine : PieceCalculator {
 
     override fun calculate(params: PieceParams): GeometryResult {
@@ -22,12 +23,18 @@ object ConeFrustumEngine : PieceCalculator {
             params.kFactor,
             params.surfaceReference,
         )
-        val smallNeutralRadius = NeutralFiber.neutralRadius(
-            params.diameterSmall / 2.0,
-            params.thickness,
-            params.kFactor,
-            params.surfaceReference,
-        )
+        // Un cône droit possède une petite base de rayon nul : son développé est
+        // un secteur circulaire plein, et non un secteur annulaire.
+        val smallNeutralRadius = if (params.type == PieceType.CONE) {
+            0.0
+        } else {
+            NeutralFiber.neutralRadius(
+                params.diameterSmall / 2.0,
+                params.thickness,
+                params.kFactor,
+                params.surfaceReference,
+            )
+        }
 
         val calculation = ConeFrustumCalculator.calculate(
             largeNeutralRadius,
@@ -39,7 +46,6 @@ object ConeFrustumEngine : PieceCalculator {
         val outerRadius = calculation.outerDevelopmentRadius
         val innerRadius = calculation.innerDevelopmentRadius
         val angularStepRad = sectorAngleRad / count
-        // Sagitta of one actual sector division (not a full-circle division).
         val chordError = outerRadius * (1.0 - cos(angularStepRad / 2.0))
 
         val outerArc = (0..count).map { index ->
