@@ -12,35 +12,31 @@ import com.tracelab.features.tracing.TracingScreen
 
 @Composable
 fun TracelabNavHost(navController: NavHostController = rememberNavController()) {
-    NavHost(
-        navController = navController,
-        startDestination = "modes",
-    ) {
+    NavHost(navController = navController, startDestination = "modes") {
         composable("modes") {
-            ModeSelectionScreen(
-                onModeSelected = { mode -> navController.navigate("home/$mode") },
-            )
+            ModeSelectionScreen(onModeSelected = { mode -> navController.navigate("home/$mode") })
         }
         composable("home/{mode}") { entry ->
             val mode = entry.arguments?.getString("mode") ?: "STUDENT"
             PieceMenuScreen(
                 mode = mode,
-                onBack = { navController.navigate("modes") {
-                    popUpTo("modes") { inclusive = false }
-                    launchSingleTop = true
-                } },
-                onPieceSelected = { type -> navController.navigate("tracing/${type.name}") },
+                onBack = {
+                    navController.navigate("modes") {
+                        popUpTo("modes") { inclusive = false }
+                        launchSingleTop = true
+                    }
+                },
+                onPieceSelected = { type -> navController.navigate("tracing/${type.name}/$mode") },
                 onOpenAcademy = { navController.navigate("academy") },
             )
         }
-        composable("tracing/{type}") { backStackEntry ->
+        composable("tracing/{type}/{mode}") { entry ->
             val type = runCatching {
-                PieceType.valueOf(backStackEntry.arguments?.getString("type") ?: "")
-            }.getOrDefault(PieceType.CONE_FRUSTUM)
-            TracingScreen(type = type)
+                PieceType.valueOf(entry.arguments?.getString("type") ?: "")
+            }.getOrDefault(PieceType.CYLINDER)
+            val mode = entry.arguments?.getString("mode") ?: "STUDENT"
+            TracingScreen(type = type, mode = mode)
         }
-        composable("academy") {
-            AcademyScreen()
-        }
+        composable("academy") { AcademyScreen() }
     }
 }

@@ -12,13 +12,19 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -35,6 +41,7 @@ import kotlin.math.roundToInt
 @Composable
 fun TracingScreen(
     type: PieceType,
+    mode: String = "STUDENT",
     viewModel: TracingViewModel = viewModel { TracingViewModel(initialType = type) },
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -44,12 +51,18 @@ fun TracingScreen(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text(type.labelFr(), style = MaterialTheme.typography.headlineMedium)
+        if (mode == "STUDENT" && type == PieceType.CYLINDER) {
+            StudentCylinderLesson(
+                chordError = state.result?.generators?.chordError,
+                onOpenFormulas = { viewModel.toggleFormulas(true) },
+            )
+        }
         DimensionSlider(
-            label = "Grand diamètre D (mm)", value = state.params.diameterLarge.toFloat(),
+            label = "Diamètre D (mm)", value = state.params.diameterLarge.toFloat(),
             range = 20f..600f,
             onChange = { v -> viewModel.updateParams { it.copy(diameterLarge = v.toDouble()) } },
         )
-        if (type != PieceType.CYLINDER && type != PieceType.CONE) {
+        if (type == PieceType.CONE_FRUSTUM) {
             DimensionSlider(
                 label = "Petit diamètre d (mm)", value = state.params.diameterSmall.toFloat(),
                 range = 10f..500f,
@@ -81,9 +94,18 @@ fun TracingScreen(
             Text("Erreur de corde δ : ${"%.3f".format(result.generators.chordError)} mm")
             Text("Aire du développé : ${"%.1f".format(result.totalArea)} mm²")
             Text("Masse théorique : ${"%.3f".format(result.theoreticalWeight)} kg")
+            result.warnings.forEach { warning ->
+                Text("À vérifier : $warning", color = MaterialTheme.colorScheme.error)
+            }
         }
         state.error?.let { Text("Erreur de calcul : $it", color = MaterialTheme.colorScheme.error) }
         HorizontalDivider()
+        Text("Visualisation du développé", style = MaterialTheme.typography.titleMedium)
+        Text(
+            "Touchez une génératrice pour afficher ses informations dans les formules.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         Box(Modifier.fillMaxWidth().weight(1f, fill = false)) {
             TracingCanvas(
                 result = state.result, selectedGeneratrix = state.selectedGeneratrix,
@@ -91,7 +113,7 @@ fun TracingScreen(
             )
         }
         Button(onClick = { viewModel.toggleFormulas(true) }, modifier = Modifier.fillMaxWidth()) {
-            Text("Afficher les formules")
+            Text("Afficher les formules et les étapes de calcul")
         }
         Button(
             onClick = { state.result?.let { shareDxf(context, it, state.params) } },
@@ -100,6 +122,84 @@ fun TracingScreen(
     }
     if (state.showFormulas) {
         FormulaSheet(state = state, onClose = { viewModel.toggleFormulas(false) })
+    }
+}
+
+@Composable
+private fun StudentCylinderLesson(
+    chordError: Double?,
+    onOpenFormulas: () -> Unit,
+) {
+    var selectedAnswer by rememberSaveable { mutableIntStateOf(-1) }
+    var xpEarned by rememberSaveable { mutableIntStateOf(0) }
+    val answers = listOf(
+        "Le développé devient moins précis.",
+        "L'erreur de corde diminue.",
+        "Le diamètre de la virole augmente.",
+    )
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(9.dp),
+        ) {
+            Text("Parcours guidé : comprendre une virole", style = MaterialTheme.typography.titleLarge)
+            Text(
+                "Objectif : comprendre comment une tôle plane devient la surface latérale d'un cylindre.",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            HorizontalDivider()
+            Text("1. Observer la pièce", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "Une virole est un morceau de tôle roulé pour former un cylindre. Sa hauteur reste la hauteur de la pièce.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            Text("2. Calculer la longueur à développer", style = MaterialTheme.typography.titleMedium)
+            Text("La longueur théorique correspond au périmètre du cylindre : L = π × D.",
+                style = MaterialTheme.typography.bodySmall)
+            Text("3. Construire le développé", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "On partage le cercle en N parties égales. Chaque division définit une génératrice. En reportant ces divisions sur la tôle, on prépare le tracé du développé.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            OutlinedButton(onClick = onOpenFormulas) {
+                Text("Voir les formules détaillées")
+            }
+            HorizontalDivider()
+            Text("Défi de compréhension", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "Si tu augmentes le nombre de génératrices, que devient l'erreur liée au remplacement de l'arc par une corde ?",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            answers.forEachIndexed { index, answer ->
+                OutlinedButton(
+                    onClick = {
+                        if (selectedAnswer == -1) {
+                            selectedAnswer = index
+                            if (index == 1) xpEarned = 20
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = selectedAnswer == -1,
+                ) { Text(answer) }
+            }
+            if (selectedAnswer != -1) {
+                Text(
+                    if (selectedAnswer == 1) "Bonne réponse ! +20 points d'expérience."
+                    else "Pas tout à fait. Plus les divisions sont nombreuses, plus la corde se rapproche de l'arc.",
+                    color = if (selectedAnswer == 1) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Text("Ton gain : $xpEarned XP", style = MaterialTheme.typography.labelLarge)
+                Text(
+                    chordError?.let { "Erreur de corde actuelle : ${"%.3f".format(it)} mm." }
+                        ?: "Le résultat du calcul apparaîtra ici.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                OutlinedButton(onClick = { selectedAnswer = -1; xpEarned = 0 }) {
+                    Text("Recommencer le défi")
+                }
+            }
+        }
     }
 }
 
