@@ -38,15 +38,9 @@ object DxfValidator {
             .filterIsInstance<DxfPolyline>()
             .firstOrNull { it.layer == "CONTOUR_EXT" && it.closed }
         if (contour == null) {
-            errors += "Aucun contour ferme sur CONTOUR_EXT"
+            errors += "Aucun contour ferme (flag 70=1) sur CONTOUR_EXT"
         } else if (contour.points.size < 3) {
             errors += "Contour insuffisant (${contour.points.size} points)"
-        } else {
-            val first = contour.points.first()
-            val last = contour.points.last()
-            if (first != last && kotlin.math.hypot(first.x - last.x, first.y - last.y) > 1e-6) {
-                errors += "Le contour declare ferme ne boucle pas geometriquement"
-            }
         }
 
         return errors
