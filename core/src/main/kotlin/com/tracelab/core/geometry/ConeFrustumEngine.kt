@@ -10,9 +10,7 @@ import com.tracelab.core.model.Point2D
 import kotlin.math.cos
 import kotlin.math.sin
 
-/**
- * Radial-sector development of a concentric conical frustum.
- */
+/** Radial-sector development of a concentric conical frustum. */
 object ConeFrustumEngine : PieceCalculator {
 
     override fun calculate(params: PieceParams): GeometryResult {
@@ -41,7 +39,8 @@ object ConeFrustumEngine : PieceCalculator {
         val outerRadius = calculation.outerDevelopmentRadius
         val innerRadius = calculation.innerDevelopmentRadius
         val angularStepRad = sectorAngleRad / count
-        val chordError = GeometryMath.chordError(outerRadius, count)
+        // Sagitta of one actual sector division (not a full-circle division).
+        val chordError = outerRadius * (1.0 - cos(angularStepRad / 2.0))
 
         val outerArc = (0..count).map { index ->
             val angle = angularStepRad * index
