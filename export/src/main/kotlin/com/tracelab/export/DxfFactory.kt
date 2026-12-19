@@ -7,8 +7,6 @@ import com.tracelab.core.model.PieceFamily
 import com.tracelab.core.model.PieceParams
 import java.time.LocalDate
 import java.util.Locale
-import kotlin.math.cos
-import kotlin.math.sin
 
 object DxfFactory {
 
