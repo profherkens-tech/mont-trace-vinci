@@ -14,10 +14,21 @@ import com.tracelab.features.tracing.TracingScreen
 fun TracelabNavHost(navController: NavHostController = rememberNavController()) {
     NavHost(
         navController = navController,
-        startDestination = "pieces",
+        startDestination = "modes",
     ) {
-        composable("pieces") {
+        composable("modes") {
+            ModeSelectionScreen(
+                onModeSelected = { mode -> navController.navigate("home/$mode") },
+            )
+        }
+        composable("home/{mode}") { entry ->
+            val mode = entry.arguments?.getString("mode") ?: "STUDENT"
             PieceMenuScreen(
+                mode = mode,
+                onBack = { navController.navigate("modes") {
+                    popUpTo("modes") { inclusive = false }
+                    launchSingleTop = true
+                } },
                 onPieceSelected = { type -> navController.navigate("tracing/${type.name}") },
                 onOpenAcademy = { navController.navigate("academy") },
             )

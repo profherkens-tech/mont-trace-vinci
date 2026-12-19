@@ -25,6 +25,8 @@ import com.tracelab.core.model.PieceType
 
 @Composable
 fun PieceMenuScreen(
+    mode: String = "STUDENT",
+    onBack: () -> Unit = {},
     onPieceSelected: (PieceType) -> Unit,
     onOpenAcademy: () -> Unit,
 ) {
@@ -36,14 +38,27 @@ fun PieceMenuScreen(
             familyFilter == null || it.family == familyFilter
         }
     }
+    val modeTitle = when (mode) {
+        "TEACHER" -> "Espace enseignant"
+        "PRO" -> "Espace professionnel"
+        else -> "Espace élève"
+    }
+    val modeDescription = when (mode) {
+        "TEACHER" -> "Choisissez une pièce pour construire une activité ou illustrer une méthode de tracé."
+        "PRO" -> "Choisissez une pièce pour calculer son développé et préparer sa fabrication."
+        else -> "Choisissez une pièce, explorez sa construction et entraînez-vous."
+    }
 
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(16.dp),
+        modifier = Modifier.fillMaxSize().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("TracéLab — Pièces", style = MaterialTheme.typography.headlineMedium)
+        OutlinedButton(onClick = onBack) { Text("Changer de mode") }
+        Text("TRACÉLAB", style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary)
+        Text(modeTitle, style = MaterialTheme.typography.headlineMedium)
+        Text(modeDescription, style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
 
         OutlinedTextField(
             value = query,
@@ -67,8 +82,10 @@ fun PieceMenuScreen(
             }
         }
 
-        OutlinedButton(onClick = onOpenAcademy) {
-            Text("Académie (mini-jeux)")
+        if (mode != "PRO") {
+            OutlinedButton(onClick = onOpenAcademy) {
+                Text(if (mode == "TEACHER") "Académie et activités" else "Académie — défis et mini-jeux")
+            }
         }
 
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
