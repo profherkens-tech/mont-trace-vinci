@@ -68,7 +68,7 @@ object SquareToRoundEngine : PieceCalculator {
             chordError = chordError,
             items = (0 until N).map { i ->
                 val vg = Triangulation.distance(circle[i], squarePts[i])
-                val flat = contour.second[cid(i)]
+                val flat = contour.second[cid(i)] ?: Point2D(0.0, 0.0)
                 Generatrix(
                     index = i,
                     angleDeg = i * 360.0 / N,
