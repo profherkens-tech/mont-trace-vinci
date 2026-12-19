@@ -59,5 +59,5 @@ object CylinderEngine {
         return kotlin.math.round(this * factor) / factor
     }
 
-    private fun Double.pow(exponent: Int): Double = kotlin.math.pow(this, exponent.toDouble())
+    private fun Double.pow(exponent: Int): Double {\n        var factor = 1.0\n        repeat(exponent) { factor *= this }\n        return factor\n    }
 }
