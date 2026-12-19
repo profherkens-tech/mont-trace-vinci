@@ -22,7 +22,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -58,13 +57,13 @@ fun TracingScreen(
             )
         }
         DimensionSlider(
-            label = "Diamètre D (mm)", value = state.params.diameterLarge.toFloat(),
+            label = "Diamètre de référence D (mm)", value = state.params.diameterLarge.toFloat(),
             range = 20f..600f,
             onChange = { v -> viewModel.updateParams { it.copy(diameterLarge = v.toDouble()) } },
         )
         if (type == PieceType.CONE_FRUSTUM) {
             DimensionSlider(
-                label = "Petit diamètre d (mm)", value = state.params.diameterSmall.toFloat(),
+                label = "Petit diamètre de référence d (mm)", value = state.params.diameterSmall.toFloat(),
                 range = 10f..500f,
                 onChange = { v -> viewModel.updateParams { it.copy(diameterSmall = v.toDouble()) } },
             )
@@ -154,16 +153,16 @@ private fun StudentCylinderLesson(
                 style = MaterialTheme.typography.bodySmall,
             )
             Text("2. Calculer la longueur à développer", style = MaterialTheme.typography.titleMedium)
-            Text("La longueur théorique correspond au périmètre du cylindre : L = π × D.",
-                style = MaterialTheme.typography.bodySmall)
+            Text(
+                "Pour le diamètre de référence D utilisé dans le calcul, la longueur théorique vaut L = π × D.",
+                style = MaterialTheme.typography.bodySmall,
+            )
             Text("3. Construire le développé", style = MaterialTheme.typography.titleMedium)
             Text(
                 "On partage le cercle en N parties égales. Chaque division définit une génératrice. En reportant ces divisions sur la tôle, on prépare le tracé du développé.",
                 style = MaterialTheme.typography.bodySmall,
             )
-            OutlinedButton(onClick = onOpenFormulas) {
-                Text("Voir les formules détaillées")
-            }
+            OutlinedButton(onClick = onOpenFormulas) { Text("Voir les formules détaillées") }
             HorizontalDivider()
             Text("Défi de compréhension", style = MaterialTheme.typography.titleMedium)
             Text(

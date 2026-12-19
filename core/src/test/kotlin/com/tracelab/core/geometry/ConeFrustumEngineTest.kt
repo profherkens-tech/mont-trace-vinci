@@ -6,7 +6,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.cos
-import kotlin.math.PI
 
 class ConeFrustumEngineTest {
 
@@ -38,9 +37,7 @@ class ConeFrustumEngineTest {
     @Test
     fun chordErrorUsesTheActualSectorDivisionAngle() {
         val result = ConeFrustumEngine.calculate(sampleParams())
-        val radius = result.generators.items.first().let { first ->
-            kotlin.math.hypot(first.x, first.y)
-        }
+        val radius = result.generators.items.first().let { kotlin.math.hypot(it.x, it.y) }
         val halfStepRad = Math.toRadians(result.generators.angularStep) / 2.0
         val expected = radius * (1.0 - cos(halfStepRad))
         assertEquals(expected, result.generators.chordError, 1e-9)
@@ -59,5 +56,15 @@ class ConeFrustumEngineTest {
     fun unsupportedAllowancesAreReportedInsteadOfSilentlyIgnored() {
         val result = ConeFrustumEngine.calculate(sampleParams().copy(weldAllowance = 5.0))
         assertTrue(result.warnings.any { it.contains("ne sont pas encore intégrées") })
+    }
+
+    @Test
+    fun aRightConeUsesAnApexInsteadOfAnInnerArc() {
+        val result = ConeFrustumEngine.calculate(
+            PieceParams(type = PieceType.CONE, diameterLarge = 300.0, height = 250.0, generators = 24),
+        )
+        val innerRadius = result.formulas.first { it.id == "cone.innerRadius" }.result
+        assertEquals(0.0, innerRadius, 1e-9)
+        assertTrue(result.developedPoints.takeLast(25).all { it.x == 0.0 && it.y == 0.0 })
     }
 }
