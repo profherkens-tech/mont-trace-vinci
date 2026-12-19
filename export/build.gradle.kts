@@ -7,6 +7,6 @@ kotlin {
 }
 
 dependencies {
-    api(projects.core)
+    api(project(":core"))
     testImplementation(libs.junit)
 }
