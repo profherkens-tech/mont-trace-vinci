@@ -10,6 +10,7 @@ class PieceCalculationEngine {
         validate(params)
         return when (params.type) {
             PieceType.CYLINDER -> CylinderEngine.calculate(params)
+            PieceType.CYLINDER_CUT -> CylinderCutEngine.calculate(params)
             PieceType.CONE, PieceType.CONE_FRUSTUM -> ConeFrustumEngine.calculate(params)
             else -> throw UnsupportedOperationException(
                 "Calculateur non implemente : ${params.type}",
@@ -25,7 +26,7 @@ class PieceCalculationEngine {
         require(p.kFactor in 0.0..1.0) { "Le facteur k doit etre dans [0, 1]" }
         require(p.height > 0) { "La hauteur doit etre > 0" }
         when (p.type) {
-            PieceType.CYLINDER, PieceType.CONE, PieceType.CONE_FRUSTUM ->
+            PieceType.CYLINDER, PieceType.CYLINDER_CUT, PieceType.CONE, PieceType.CONE_FRUSTUM ->
                 require(p.diameterLarge > 0) { "Le grand diametre doit etre > 0" }
             else -> Unit
         }
