@@ -50,7 +50,6 @@ object SquareToRoundEngine : PieceCalculator {
         fun sid(i: Int) = i
         fun cid(i: Int) = N + 1 + i
 
-        data class T(val a: Int, val b: Int, val c: Int)
         val tris = mutableListOf<T>()
         for (i in 0 until N) {
             val q0 = sid(i); val q1 = sid(i + 1)
