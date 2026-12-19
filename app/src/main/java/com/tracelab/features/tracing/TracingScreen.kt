@@ -28,6 +28,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.tracelab.core.model.PieceType
 import com.tracelab.domain.usecase.ExportDxf
 import com.tracelab.features.formulas.FormulaSheet
+import com.tracelab.features.pieces.labelFr
 import java.io.File
 import kotlin.math.roundToInt
 
@@ -38,36 +39,29 @@ fun TracingScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
-
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(16.dp)
-            .verticalScroll(rememberScrollState()),
+        modifier = Modifier.fillMaxSize().padding(16.dp).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text(type.name, style = MaterialTheme.typography.headlineMedium)
-
+        Text(type.labelFr(), style = MaterialTheme.typography.headlineMedium)
         DimensionSlider(
-            label = "Grand diamètre D (mm)",
-            value = state.params.diameterLarge.toFloat(),
+            label = "Grand diamètre D (mm)", value = state.params.diameterLarge.toFloat(),
             range = 20f..600f,
             onChange = { v -> viewModel.updateParams { it.copy(diameterLarge = v.toDouble()) } },
         )
+        if (type != PieceType.CYLINDER && type != PieceType.CONE) {
+            DimensionSlider(
+                label = "Petit diamètre d (mm)", value = state.params.diameterSmall.toFloat(),
+                range = 10f..500f,
+                onChange = { v -> viewModel.updateParams { it.copy(diameterSmall = v.toDouble()) } },
+            )
+        }
         DimensionSlider(
-            label = "Petit diamètre d (mm)",
-            value = state.params.diameterSmall.toFloat(),
-            range = 10f..500f,
-            onChange = { v -> viewModel.updateParams { it.copy(diameterSmall = v.toDouble()) } },
-        )
-        DimensionSlider(
-            label = "Hauteur H (mm)",
-            value = state.params.height.toFloat(),
+            label = "Hauteur H (mm)", value = state.params.height.toFloat(),
             range = 10f..1000f,
             onChange = { v -> viewModel.updateParams { it.copy(height = v.toDouble()) } },
         )
-
-        Text("Génératrices N = ${state.params.generators}")
+        Text("Nombre de génératrices : N = ${state.params.generators}")
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(12, 24, 36, 48, 72).forEach { n ->
                 FilterChip(
@@ -80,67 +74,48 @@ fun TracingScreen(
         Slider(
             value = state.params.generators.toFloat(),
             onValueChange = { viewModel.setGenerators(it.roundToInt()) },
-            valueRange = 4f..96f,
-            steps = 91,
+            valueRange = 4f..96f, steps = 91,
         )
-
         state.result?.let { result ->
             Text("Pas angulaire : ${"%.2f".format(result.generators.angularStep)}°")
             Text("Erreur de corde δ : ${"%.3f".format(result.generators.chordError)} mm")
-            Text("Aire développée : ${"%.1f".format(result.totalArea)} mm²")
-            Text("Poids théorique : ${"%.3f".format(result.theoreticalWeight)} kg")
+            Text("Aire du développé : ${"%.1f".format(result.totalArea)} mm²")
+            Text("Masse théorique : ${"%.3f".format(result.theoreticalWeight)} kg")
         }
-
-        state.error?.let {
-            Text("Erreur : $it", color = MaterialTheme.colorScheme.error)
-        }
-
+        state.error?.let { Text("Erreur de calcul : $it", color = MaterialTheme.colorScheme.error) }
         HorizontalDivider()
-
-        Box(modifier = Modifier.fillMaxWidth().weight(1f, fill = false)) {
+        Box(Modifier.fillMaxWidth().weight(1f, fill = false)) {
             TracingCanvas(
-                result = state.result,
-                selectedGeneratrix = state.selectedGeneratrix,
+                result = state.result, selectedGeneratrix = state.selectedGeneratrix,
                 onGeneratrixClick = { viewModel.selectGeneratrix(it) },
             )
         }
-
-        Button(
-            onClick = { viewModel.toggleFormulas(true) },
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text("ƒ(x) Formules en direct")
+        Button(onClick = { viewModel.toggleFormulas(true) }, modifier = Modifier.fillMaxWidth()) {
+            Text("Afficher les formules")
         }
-
         Button(
             onClick = { state.result?.let { shareDxf(context, it, state.params) } },
-            modifier = Modifier.fillMaxWidth(),
-            enabled = state.result != null,
-        ) {
-            Text("Exporter DXF")
-        }
+            modifier = Modifier.fillMaxWidth(), enabled = state.result != null,
+        ) { Text("Exporter le développé au format DXF") }
     }
-
     if (state.showFormulas) {
-        FormulaSheet(
-            state = state,
-            onClose = { viewModel.toggleFormulas(false) },
-        )
+        FormulaSheet(state = state, onClose = { viewModel.toggleFormulas(false) })
     }
 }
 
 @Composable
 private fun DimensionSlider(
-    label: String,
-    value: Float,
-    range: ClosedFloatingPointRange<Float>,
-    onChange: (Float) -> Unit,
+    label: String, value: Float, range: ClosedFloatingPointRange<Float>, onChange: (Float) -> Unit,
 ) {
     Text("$label : ${value.toInt()}")
     Slider(value = value, onValueChange = onChange, valueRange = range)
 }
 
-private fun shareDxf(context: Context, result: com.tracelab.core.model.GeometryResult, params: com.tracelab.core.model.PieceParams) {
+private fun shareDxf(
+    context: Context,
+    result: com.tracelab.core.model.GeometryResult,
+    params: com.tracelab.core.model.PieceParams,
+) {
     val dxf = ExportDxf().buildValidated(params, result)
     val dir = File(context.cacheDir, "dxf").apply { mkdirs() }
     val file = File(dir, "tracelab_${params.type}.dxf")
@@ -151,5 +126,5 @@ private fun shareDxf(context: Context, result: com.tracelab.core.model.GeometryR
         putExtra(Intent.EXTRA_STREAM, uri)
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
-    context.startActivity(Intent.createChooser(intent, "Partager le DXF"))
+    context.startActivity(Intent.createChooser(intent, "Partager le fichier DXF"))
 }

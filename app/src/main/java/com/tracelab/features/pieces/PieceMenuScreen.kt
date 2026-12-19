@@ -32,11 +32,8 @@ fun PieceMenuScreen(
 ) {
     var query by remember { mutableStateOf("") }
     var familyFilter by remember { mutableStateOf<PieceFamily?>(null) }
-
     val results = remember(query, familyFilter) {
-        PieceCatalog.search(query).filter {
-            familyFilter == null || it.family == familyFilter
-        }
+        PieceCatalog.search(query).filter { familyFilter == null || it.family == familyFilter }
     }
     val modeTitle = when (mode) {
         "TEACHER" -> "Espace enseignant"
@@ -44,63 +41,48 @@ fun PieceMenuScreen(
         else -> "Espace élève"
     }
     val modeDescription = when (mode) {
-        "TEACHER" -> "Choisissez une pièce pour construire une activité ou illustrer une méthode de tracé."
+        "TEACHER" -> "Choisissez une pièce pour préparer une activité ou expliquer une méthode de tracé."
         "PRO" -> "Choisissez une pièce pour calculer son développé et préparer sa fabrication."
-        else -> "Choisissez une pièce, explorez sa construction et entraînez-vous."
+        else -> "Choisissez une pièce, observez son développé et comprenez les étapes de construction."
     }
 
-    Column(
-        modifier = Modifier.fillMaxSize().padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
+    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         OutlinedButton(onClick = onBack) { Text("Changer de mode") }
-        Text("TRACÉLAB", style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.primary)
+        Text("TRACÉLAB", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
         Text(modeTitle, style = MaterialTheme.typography.headlineMedium)
-        Text(modeDescription, style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant)
-
+        Text(modeDescription, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         OutlinedTextField(
-            value = query,
-            onValueChange = { query = it },
-            label = { Text("Rechercher une pièce") },
-            modifier = Modifier.fillMaxWidth(),
+            value = query, onValueChange = { query = it },
+            label = { Text("Rechercher une pièce") }, modifier = Modifier.fillMaxWidth(),
         )
-
         androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(
-                selected = familyFilter == null,
-                onClick = { familyFilter = null },
-                label = { Text("Toutes") },
-            )
-            PieceFamily.entries.forEach { family ->
+            FilterChip(selected = familyFilter == null, onClick = { familyFilter = null }, label = { Text("Toutes") })
+            PieceCatalog.all.map { it.family }.distinct().forEach { family ->
                 FilterChip(
                     selected = familyFilter == family,
                     onClick = { familyFilter = if (familyFilter == family) null else family },
-                    label = { Text(family.name) },
+                    label = { Text(family.labelFr()) },
                 )
             }
         }
-
         if (mode != "PRO") {
             OutlinedButton(onClick = onOpenAcademy) {
                 Text(if (mode == "TEACHER") "Académie et activités" else "Académie — défis et mini-jeux")
             }
         }
-
+        Text(
+            "Pièces disponibles : les calculs présentés sont pris en charge par le moteur géométrique.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(results) { piece ->
-                Card(
-                    onClick = { onPieceSelected(piece.type) },
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Column(modifier = Modifier.padding(12.dp)) {
+                Card(onClick = { onPieceSelected(piece.type) }, modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(12.dp)) {
                         Text(piece.name, style = MaterialTheme.typography.titleMedium)
                         Text(piece.description, style = MaterialTheme.typography.bodySmall)
                         Text(
-                            "Famille ${piece.family} • Niveau ${piece.difficulty}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.secondary,
+                            "${piece.family.labelFr()} • Niveau ${piece.difficulty.labelFr()}",
+                            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary,
                         )
                     }
                 }
