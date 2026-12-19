@@ -34,8 +34,8 @@ kotlin {
 }
 
 dependencies {
-    implementation(projects.core)
-    implementation(projects.export)
+    implementation(project(":core"))
+    implementation(project(":export"))
 
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.material3)
