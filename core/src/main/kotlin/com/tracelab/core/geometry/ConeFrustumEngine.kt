@@ -10,85 +10,94 @@ import com.tracelab.core.model.Point2D
 import kotlin.math.cos
 import kotlin.math.sin
 
+/**
+ * Radial-sector development of a concentric conical frustum.
+ */
 object ConeFrustumEngine : PieceCalculator {
 
     override fun calculate(params: PieceParams): GeometryResult {
-        require(params.height > 0) { "La hauteur doit etre > 0" }
+        PieceParamsValidator.requireValid(params)
 
-        val R = NeutralFiber.neutralRadius(
+        val largeNeutralRadius = NeutralFiber.neutralRadius(
             params.diameterLarge / 2.0,
             params.thickness,
             params.kFactor,
             params.surfaceReference,
         )
-        val r = NeutralFiber.neutralRadius(
+        val smallNeutralRadius = NeutralFiber.neutralRadius(
             params.diameterSmall / 2.0,
             params.thickness,
             params.kFactor,
             params.surfaceReference,
         )
 
-        if (R == r) {
-            val cyl = CylinderEngine.calculate(params.copy(diameterLarge = params.diameterLarge))
-            return cyl.copy(warnings = listOf("R = r : la piece devient une virole, calcul cylindrique applique."))
+        val calculation = ConeFrustumCalculator.calculate(
+            largeNeutralRadius,
+            smallNeutralRadius,
+            params.height,
+        )
+        val count = params.generators
+        val sectorAngleRad = Math.toRadians(calculation.sectorAngleDeg)
+        val outerRadius = calculation.outerDevelopmentRadius
+        val innerRadius = calculation.innerDevelopmentRadius
+        val angularStepRad = sectorAngleRad / count
+        val chordError = GeometryMath.chordError(outerRadius, count)
+
+        val outerArc = (0..count).map { index ->
+            val angle = angularStepRad * index
+            Point2D(outerRadius * cos(angle), outerRadius * sin(angle))
         }
-
-        val calc = ConeFrustumCalculator.calculate(R, r, params.height)
-        val N = params.generators
-        val betaDeg = calc.sectorAngleDeg
-        val betaRad = Math.toRadians(betaDeg)
-        val LR = calc.outerDevelopmentRadius
-        val Lr = calc.innerDevelopmentRadius
-
-        val chordError = GeometryMath.chordError(LR, N)
-
-        val outer = (0..N).map { i ->
-            val a = betaRad * i / N
-            Point2D(LR * cos(a), LR * sin(a))
-        }
-        val inner = (0..N).map { i ->
-            val a = betaRad * i / N
-            Point2D(Lr * cos(a), Lr * sin(a))
+        val innerArc = (0..count).map { index ->
+            val angle = angularStepRad * index
+            Point2D(innerRadius * cos(angle), innerRadius * sin(angle))
         }.reversed()
 
-        val formulas = calc.formulas + CalculationStep(
+        val formulas = calculation.formulas + CalculationStep(
             id = "cone.chordError",
-            title = "Erreur corde/arc du developpe",
-            symbolicFormula = "delta = LR*(1 - cos(pi/N))",
-            numericalFormula = "delta = $LR*(1 - cos(180/$N))",
+            title = "Erreur corde / arc du développé",
+            symbolicFormula = "δ = LR × (1 − cos(β/(2N)))",
+            numericalFormula = "δ = $outerRadius × (1 − cos($sectorAngleRad/(2×$count)))",
             result = chordError,
             unit = "mm",
-            explanation = "Ecart maximal entre l'arc du secteur et la corde pour N divisions.",
+            explanation = "Écart maximal entre l'arc extérieur et sa corde pour N divisions égales.",
             difficulty = Difficulty.INTERMEDIATE,
         )
 
         val generators = GeneratrixSet(
-            count = N,
-            angularStep = GeometryMath.angularStep(N),
+            count = count,
+            angularStep = calculation.sectorAngleDeg / count,
             chordError = chordError,
-            items = (0..N).map { i ->
-                val a = betaRad * i / N
+            items = (0..count).map { index ->
+                val angle = angularStepRad * index
                 Generatrix(
-                    index = i,
-                    angleDeg = i * 360.0 / N,
-                    x = LR * cos(a),
-                    y = LR * sin(a),
-                    trueLength = calc.slantHeight,
-                    projectedLength = 2.0 * LR * sin(betaRad / (2.0 * N)),
+                    index = index,
+                    angleDeg = calculation.sectorAngleDeg * index / count,
+                    x = outerRadius * cos(angle),
+                    y = outerRadius * sin(angle),
+                    trueLength = calculation.slantHeight,
+                    projectedLength = calculation.slantHeight,
                 )
             },
         )
 
-        val area = betaRad / 2.0 * (LR * LR - Lr * Lr)
-        val weight = area * params.thickness * params.densityGcm3 / 1.0e6
+        val sectorArea = sectorAngleRad / 2.0 *
+            (outerRadius * outerRadius - innerRadius * innerRadius)
+        val theoreticalWeightKg =
+            sectorArea * params.thickness * params.densityGcm3 / 1_000_000.0
+
+        val warnings = buildList {
+            if (params.weldAllowance > 0.0 || params.overlap > 0.0 || params.cuttingGap > 0.0) {
+                add("Les réserves de soudure, de recouvrement et de coupe ne sont pas encore intégrées au développé conique.")
+            }
+        }
 
         return GeometryResult(
-            developedPoints = outer + inner,
+            developedPoints = outerArc + innerArc,
             generators = generators,
             formulas = formulas,
-            warnings = emptyList(),
-            totalArea = area,
-            theoreticalWeight = weight,
+            warnings = warnings,
+            totalArea = sectorArea,
+            theoreticalWeight = theoreticalWeightKg,
         )
     }
 }
